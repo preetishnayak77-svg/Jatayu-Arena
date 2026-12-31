@@ -34,15 +34,22 @@ def check_origin(request):
 def set_cookie(response,uid):
     response.set_cookie(COOKIE,issue_session(uid),httponly=True,secure=os.getenv("JATAYU_COOKIE_SECURE","0")=="1",samesite="strict",max_age=604800,path="/")
 
+@app.on_event("startup")
+def bootstrap_private_owner():
+    # The hosting dashboard supplies this password as a private environment secret.
+    username=os.getenv("JATAYU_ADMIN_USERNAME","").strip()
+    password=os.getenv("JATAYU_ADMIN_PASSWORD","")
+    if username and password and not verify_user(username,password):
+        try: create_user(username,password)
+        except ValueError:
+            # Existing username with a changed password: do not silently replace its password.
+            pass
+
 @app.get("/")
 def home(): return FileResponse(BASE/"static"/"index.html")
 @app.post("/api/auth/register")
-def register(d:Credentials,request:Request,response:Response):
-    check_origin(request)
-    try:
-        u=create_user(d.username,d.password); set_cookie(response,u["id"])
-        return {"user":{"username":u["username"]}}
-    except ValueError as e: raise HTTPException(400,str(e))
+def register_disabled():
+    raise HTTPException(403,"Registration is disabled. This is a private single-owner preview.")
 @app.post("/api/auth/login")
 def login(d:Credentials,request:Request,response:Response):
     check_origin(request); u=verify_user(d.username,d.password)
@@ -54,7 +61,7 @@ def logout(request:Request,response:Response,uid:str=Depends(user_id)):
 @app.get("/api/auth/me")
 def me(request:Request):
     uid=read_session(request.cookies.get(COOKIE,""))
-    return {"authenticated":bool(uid),"user_id":uid}
+    return {"authenticated":bool(uid)}
 @app.get("/api/status")
 def status():
     return {"video_engine":"Hugging Face public LTX-Video ZeroGPU Space (best-effort)","audio_engine":"not connected","long_video":"not supported","warning":"Public demo queue, availability and quota are outside this app's control."}
