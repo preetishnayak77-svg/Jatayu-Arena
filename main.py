@@ -4,10 +4,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
-import os, uuid, threading, subprocess
+import os, uuid, threading, subprocess, logging
 from backend.hf_space import generate_clip
 from backend.auth import create_user, verify_user, issue_session, read_session
 
+logger=logging.getLogger("jatayu.jobs")
 BASE=Path(__file__).resolve().parent; OUTPUTS=BASE/"outputs"; OUTPUTS.mkdir(exist_ok=True)
 app=FastAPI(title="JATAYU ARENA"); app.mount("/static",StaticFiles(directory=BASE/"static"),name="static")
 JOBS={}; LOCK=threading.Lock(); COOKIE="jatayu_session"
@@ -82,18 +83,23 @@ def assemble(clips,out):
 def run_job(jid,req):
     folder=OUTPUTS/jid; folder.mkdir(parents=True,exist_ok=True)
     try:
-        if req.format=="long": raise RuntimeError("Long format is not available through this shared free demo.")
-        clips=[]
-        for i,(prompt,negative) in enumerate(scenes(req),1):
-            with LOCK: JOBS[jid].update(progress=int((i-1)*17),stage=f"Generating scene {i} of 5")
-            b=generate_clip(prompt=prompt,negative_prompt=negative,width=720,height=1280,duration_seconds=7.0)
-            p=folder/f"scene_{i:02d}.mp4"; p.write_bytes(b); clips.append(p)
-        out=folder/"JATAYU_ARENA_short.mp4"
-        with LOCK: JOBS[jid].update(progress=90,stage="Assembling MP4")
-        assemble(clips,out)
-        with LOCK: JOBS[jid].update(status="completed",progress=100,stage="Video assembled. Audio not yet added.",download_url=f"/api/jobs/{jid}/download",audio_status="Silent MP4; natural audio is not connected.")
+        if req.format=="long":
+            raise RuntimeError("Long format is not available through this shared free demo.")
+        # Diagnostic pass: request one clip only before enabling five-scene production.
+        prompt,negative=scenes(req)[0]
+        with LOCK:
+            JOBS[jid].update(progress=10,stage="Diagnostic test: requesting one 7-second clip")
+        video=generate_clip(prompt=prompt,negative_prompt=negative,width=720,height=1280,duration_seconds=7.0)
+        if not video or b"ftyp" not in video[:64]:
+            raise RuntimeError("The model response was not a valid MP4 file.")
+        out=folder/"JATAYU_ARENA_preview.mp4"
+        out.write_bytes(video)
+        with LOCK:
+            JOBS[jid].update(status="completed",progress=100,stage="One-clip diagnostic preview ready. Full five-scene production is not enabled yet.",download_url=f"/api/jobs/{jid}/download",audio_status="Silent diagnostic MP4; natural audio is not connected.")
     except Exception as e:
-        with LOCK: JOBS[jid].update(status="failed",progress=0,stage="Production stopped",error=str(e))
+        logger.exception("Video diagnostic job %s failed",jid)
+        with LOCK:
+            JOBS[jid].update(status="failed",progress=0,stage="Diagnostic generation stopped",error=f"{type(e).__name__}: {e}")
 
 @app.post("/api/jobs")
 def create_job(req:GenerationRequest,bg:BackgroundTasks,uid:str=Depends(user_id)):
@@ -111,6 +117,6 @@ def download(jid:str,uid:str=Depends(user_id)):
     with LOCK:
         j=JOBS.get(jid)
         if not j or j["owner"]!=uid: raise HTTPException(404,"Job not found.")
-    p=OUTPUTS/jid/"JATAYU_ARENA_short.mp4"
+    p=OUTPUTS/jid/"JATAYU_ARENA_preview.mp4"
     if not p.exists(): raise HTTPException(404,"MP4 is not ready.")
     return FileResponse(p,media_type="video/mp4",filename="JATAYU_ARENA_short.mp4")
