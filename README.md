@@ -1,34 +1,35 @@
-# JATAYU ARENA — experimental web app
+# JATAYU ARENA — private experimental preview
 
-## Authentication added on this branch
-- Local username/password accounts.
-- Passwords stored using PBKDF2-HMAC-SHA256 with per-user random salts.
-- HMAC-signed session cookies, HttpOnly and SameSite=Strict, with seven-day expiry.
-- Generation jobs, status and downloads are restricted to their owner.
-- No third-party authentication package is required.
+## Private access
+This branch disables public account registration. One owner account is created from the hosting environment:
+- Username: `JATAYU_ADMIN_USERNAME`
+- Password: `JATAYU_ADMIN_PASSWORD` (secret; do not share it)
+- Session signing key: `JATAYU_SESSION_SECRET` (secret; do not share it)
+
+The Render Blueprint sets the username to `owner` and generates random values for the password and session key. Retrieve the generated owner password only from your own hosting dashboard. Never paste passwords or secrets into ChatGPT or commit them to GitHub.
 
 ## Preview deployment
-A Dockerfile and Render Blueprint are included for a manual preview deployment. The Blueprint targets the `security/authentication-v1` branch and does not auto-deploy. Review the service and all plan/usage details before creating it.
+A Dockerfile and Render Blueprint are included for a manual preview deployment. The Blueprint targets `security/authentication-v1` and does not auto-deploy. The service URL may be reachable from the internet, but only the configured owner account can sign in; public registration is disabled. This is an authenticated private preview, not a network-private/VPN-only service.
 
-**Important: Render Free web services have an ephemeral filesystem.** This app currently stores its SQLite user database, in-memory jobs and generated MP4 files locally. They can be lost when the free service spins down, restarts or redeploys. Do not use important/reused passwords or rely on the preview to preserve accounts or videos. This preview is for temporary testing only, not a persistent personal video library. Render's free service also spins down after 15 minutes of inactivity and may take about a minute to wake.
-
-## Required server configuration
-The Render Blueprint generates `JATAYU_SESSION_SECRET` automatically and sets `JATAYU_COOKIE_SECURE=1`. Never commit secrets or paste them into chat.
+## Important free-hosting limitation
+Render Free web services have an ephemeral filesystem. This app stores its SQLite account database, in-memory jobs and generated MP4 files locally. These can be lost when the service spins down, restarts or redeploys. Download any completed video immediately; do not treat this as permanent storage. Render Free services may sleep after inactivity and take time to wake.
 
 ## Run locally
 Requires Python 3.10+, FFmpeg on PATH, and internet access.
 ```bash
 pip install -r requirements.txt
 export JATAYU_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export JATAYU_ADMIN_USERNAME=owner
+export JATAYU_ADMIN_PASSWORD="use-a-unique-password-of-at-least-12-characters"
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-## Important generation limitations
+## Generation limitations
 - The Hugging Face public LTX-Video demo may be paused, overloaded, rate-limited or change its API.
-- The exact public Space API has not yet been verified by a successful end-to-end render.
-- Short generation currently requests five sequential clips and assembles a silent MP4 if all calls succeed.
-- Long video is blocked, natural audio is not connected, and automatic multi-angle destination research is not implemented.
-- A Hugging Face token is optional and must be configured only as a private server environment variable; never put it in frontend code or commit it.
+- The exact public Space API has not been verified by a successful end-to-end render.
+- Short generation requests five sequential clips and assembles a silent MP4 if all calls succeed.
+- Long video, natural audio and automatic multi-angle destination research are not implemented.
+- A Hugging Face token, if used, belongs only in private server environment settings, never frontend code or Git.
 
-## Security limitations
-This is experimental authentication, not security-audited. Before public launch it needs persistent database and video storage, deployment-level rate limiting, monitoring, backups and security review. Jobs remain in memory and reset on restart; multiple workers require shared storage. Do not invite the public to register on this preview.
+## Security and persistence
+This is experimental and not security-audited. Before regular use it needs persistent database and video storage, deployment-level rate limiting, monitoring, backups and security review. Jobs remain in memory and reset on restart; multiple workers require shared storage.
