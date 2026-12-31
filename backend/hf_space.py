@@ -12,8 +12,8 @@ class SpaceError(RuntimeError):
 def _parse_sse(raw):
     blocks = [b for b in raw.replace("\r\n", "\n").split("\n\n") if b.strip()]
     for block in reversed(blocks):
-        em = re.search(r"^event:\\s*(\\S+)", block, re.M)
-        dm = re.findall(r"^data:\\s?(.*)$", block, re.M)
+        em = re.search(r"^event:\s*(\S+)", block, re.M)
+        dm = re.findall(r"^data:\s?(.*)$", block, re.M)
         if not em:
             continue
         data = "\n".join(dm).strip()
