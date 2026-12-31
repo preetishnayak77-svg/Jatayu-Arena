@@ -1,29 +1,27 @@
 # JATAYU ARENA — experimental web app
 
-This build now includes a best-effort connection to the public Hugging Face LTX-Video distilled Space. It attempts to generate five connected short clips and assemble them into an MP4 using FFmpeg.
+## Authentication added on this branch
+- Local username/password accounts.
+- Passwords stored using PBKDF2-HMAC-SHA256 with per-user random salts.
+- HMAC-signed session cookies, HttpOnly and SameSite=Strict, with seven-day expiry.
+- Generation jobs, status and downloads are restricted to their owner.
+- No third-party authentication package is required.
+
+## Required server configuration
+Set `JATAYU_SESSION_SECRET` to a unique random secret of at least 32 characters. Never commit it or paste it into chat. For HTTPS hosting set `JATAYU_COOKIE_SECURE=1`. The default is suitable only for local HTTP testing.
+
+Linux/macOS example:
+```bash
+export JATAYU_SESSION_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+uvicorn main:app --host 127.0.0.1 --port 8000
+```
 
 ## Run
-Requires Python 3.10+, FFmpeg installed and available on PATH, and internet access from the computer running the server.
-
+Requires Python 3.10+, FFmpeg on PATH, and internet access.
 ```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
-Open http://127.0.0.1:8000
 
-## Video engine and limitations
-- Uses the public shared demo at `https://huggingface.co/spaces/Lightricks/ltx-video-distilled`.
-- The public demo can be paused, busy, rate-limited, changed or unavailable. Anonymous quotas are shared and small.
-- An optional Hugging Face read token can be supplied as environment variable `HF_TOKEN`; never paste it into source code or chat.
-- This experimental adapter is not yet live-tested from this environment. If the Space's API signature changes, generation will fail with an error.
-- Short format only: five clips, nominally 7 seconds each. Actual output duration can vary.
-- Long 10–12 minute format is intentionally blocked; this free shared demo cannot guarantee that scale.
-- The current MP4 is silent. A verified, licensed natural-audio collection and mixing stage are not yet connected.
-- The demo is text-to-video; automatic multi-angle reference-image research and image-to-video conditioning are not yet connected.
-- This is not yet a hosted public website. A persistent backend host is required for access from your phone over the internet. Running locally on a computer only exposes it on that computer unless securely deployed.
-
-## Complete specification
-See `docs/COMPLETE_SPECIFICATION.md`. The full creative, camera, realism, research, audio, licensing, budget and QC requirements remain there.
+## Important limitations
+This is experimental authentication, not security-audited. Before public launch it needs HTTPS, deployment-level rate limiting, monitoring, backups and security review. SQLite is local to one server. Jobs remain in memory and reset on restart; multiple workers require shared storage. The Hugging Face public demo may fail or change. Long video is blocked, audio is not connected, and automatic multi-angle research is not implemented. This branch is not deployed.
