@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Literal
 import os, uuid, threading, subprocess, logging
+import httpx
 from backend.hf_space import generate_clip
 from backend.auth import create_user, verify_user, issue_session, read_session
 
@@ -65,7 +66,24 @@ def me(request:Request):
     return {"authenticated":bool(uid)}
 @app.get("/api/status")
 def status():
-    return {"video_engine":"Hugging Face public LTX-Video ZeroGPU Space (best-effort)","audio_engine":"not connected","long_video":"not supported","warning":"Public demo queue, availability and quota are outside this app's control."}
+    # Reachability is not proof that the model can generate a video.
+    base=os.getenv("JATAYU_HF_SPACE_URL","https://lightricks-ltx-video-distilled.hf.space").rstrip("/")
+    try:
+        response=httpx.get(base+"/config",timeout=5.0,follow_redirects=True)
+        reachable=response.status_code==200
+        detail="Space responded; an actual MP4 generation test is still required." if reachable else f"Space configuration check returned HTTP {response.status_code}."
+    except httpx.HTTPError as exc:
+        reachable=False
+        detail=f"Space could not be reached ({type(exc).__name__})."
+    return {
+        "video_engine":"Hugging Face LTX-Video public demo",
+        "engine_status":"reachable_unverified" if reachable else "unavailable",
+        "engine_reachable":reachable,
+        "engine_detail":detail,
+        "audio_engine":"not connected",
+        "long_video":"not supported",
+        "warning":"Public demo queue, availability and quota are outside this app's control. Reachability does not guarantee generation."
+    }
 
 def scenes(req):
     lighting={"Day":"natural daytime sunlight","Noon":"high noon sunlight and hard overhead shadows","Dawn":"soft dawn light","Dusk":"twilight with cool blue shadows","Night":"realistic moonlight and plausible artificial lights"}[req.time_of_day]
