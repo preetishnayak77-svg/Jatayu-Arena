@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jatayu-arena-preview
+    name: jatayu-arena-private-preview
     runtime: docker
     plan: free
     branch: security/authentication-v1
@@ -9,6 +9,10 @@ services:
     healthCheckPath: /api/status
     envVars:
       - key: JATAYU_SESSION_SECRET
+        generateValue: true
+      - key: JATAYU_ADMIN_USERNAME
+        value: owner
+      - key: JATAYU_ADMIN_PASSWORD
         generateValue: true
       - key: JATAYU_COOKIE_SECURE
         value: "1"
