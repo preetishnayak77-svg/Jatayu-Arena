@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: jatayu-arena-preview
+    runtime: docker
+    plan: free
+    branch: security/authentication-v1
+    dockerfilePath: ./Dockerfile
+    autoDeploy: false
+    healthCheckPath: /api/status
+    envVars:
+      - key: JATAYU_SESSION_SECRET
+        generateValue: true
+      - key: JATAYU_COOKIE_SECURE
+        value: "1"
